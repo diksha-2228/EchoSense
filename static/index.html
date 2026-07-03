@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EchoSense - Speech Emotion Recognizer</title>
+    <meta name="description" content="EchoSense uses a pre-trained deep learning Wav2Vec2 model to identify the emotion behind your voice in real time. Record your audio or upload files.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom Style Sheet -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="background-decorations">
+        <div class="glow-orb orb-1"></div>
+        <div class="glow-orb orb-2"></div>
+        <div class="glow-orb orb-3"></div>
+    </div>
+
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo-area">
+                <i class="fa-solid fa-microphone-lines logo-icon"></i>
+                <div>
+                    <h1>EchoSense</h1>
+                    <p class="subtitle">Speech Emotion Recognizer</p>
+                </div>
+            </div>
+            <div id="status-badge" class="status-badge connecting">
+                <span class="status-dot"></span>
+                <span id="status-text">Loading Model...</span>
+            </div>
+        </header>
+
+        <!-- Main Dashboard -->
+        <main class="dashboard-grid">
+            
+            <!-- Left Panel: Input Audio -->
+            <section class="input-panel">
+                <!-- Tab Controls -->
+                <div class="tab-controls">
+                    <button id="tab-record" class="tab-btn active" onclick="switchTab('record')">
+                        <i class="fa-solid fa-microphone"></i> Record Audio
+                    </button>
+                    <button id="tab-upload" class="tab-btn" onclick="switchTab('upload')">
+                        <i class="fa-solid fa-file-arrow-up"></i> Upload File
+                    </button>
+                </div>
+
+                <!-- Record Tab Content -->
+                <div id="panel-record" class="tab-content active">
+                    <div class="card glass-card">
+                        <h3>Record Speech</h3>
+                        <p class="card-desc">Click the button below and speak into your microphone. EchoSense will capture your voice and downsample it locally for maximum precision.</p>
+                        
+                        <div class="recorder-visualizer-container">
+                            <canvas id="waveform" width="600" height="150"></canvas>
+                            <div id="timer" class="timer-display">00:00</div>
+                        </div>
+
+                        <div class="controls-row">
+                            <button id="record-btn" class="btn btn-record" title="Start Recording">
+                                <span class="record-icon-wrapper">
+                                    <i id="record-icon" class="fa-solid fa-circle"></i>
+                                </span>
+                                <span id="record-text">Start Recording</span>
+                            </button>
+                            
+                            <button id="analyze-recorded-btn" class="btn btn-analyze" disabled>
+                                <i class="fa-solid fa-brain"></i> Analyze Emotion
+                            </button>
+                        </div>
+                        
+                        <div id="audio-preview-container" class="audio-preview-container hidden">
+                            <h4>Recording Preview</h4>
+                            <audio id="audio-playback" controls></audio>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Upload Tab Content -->
+                <div id="panel-upload" class="tab-content">
+                    <div class="card glass-card">
+                        <h3>Upload Audio</h3>
+                        <p class="card-desc">Drag and drop your audio files (WAV, MP3, etc.) or click to browse. The server will resample them to 16kHz automatically.</p>
+                        
+                        <div id="drop-zone" class="drop-zone">
+                            <input type="file" id="file-input" accept="audio/*" class="file-input">
+                            <div class="drop-zone-content">
+                                <i class="fa-solid fa-cloud-arrow-up drop-icon"></i>
+                                <span class="drop-text-primary">Drag & Drop file here</span>
+                                <span class="drop-text-secondary">or click to browse from device</span>
+                                <span class="drop-text-formats">Supports WAV, MP3, OGG, FLAC, M4A</span>
+                            </div>
+                        </div>
+
+                        <div id="selected-file-details" class="selected-file-details hidden">
+                            <div class="file-info-header">
+                                <i class="fa-solid fa-file-audio file-icon"></i>
+                                <div class="file-meta">
+                                    <span id="file-name" class="file-name">filename.wav</span>
+                                    <span id="file-size" class="file-size">1.2 MB</span>
+                                </div>
+                                <button id="remove-file-btn" class="btn-icon" title="Remove File">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+                            <div class="audio-preview-container">
+                                <audio id="upload-playback" controls></audio>
+                            </div>
+                            <button id="analyze-uploaded-btn" class="btn btn-analyze btn-full">
+                                <i class="fa-solid fa-brain"></i> Analyze Emotion
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Panel: Prediction Results -->
+            <section class="results-panel">
+                <div id="results-placeholder" class="card glass-card results-placeholder-card">
+                    <div class="placeholder-content">
+                        <i class="fa-solid fa-waveform-lines pulse-animation"></i>
+                        <h3>Awaiting Audio Input</h3>
+                        <p>Record speech or upload an audio file and click "Analyze Emotion" to see the neural network output.</p>
+                    </div>
+                </div>
+
+                <div id="results-display" class="card glass-card results-card hidden">
+                    <div class="card-header-with-actions">
+                        <h3>Analysis Results</h3>
+                        <button id="reset-results-btn" class="btn-link">
+                            <i class="fa-solid fa-rotate-left"></i> Reset
+                        </button>
+                    </div>
+
+                    <!-- Dominant Emotion View -->
+                    <div class="dominant-emotion-section">
+                        <div class="emotion-avatar-container">
+                            <div id="emotion-emoji" class="emotion-emoji">😐</div>
+                        </div>
+                        <div class="emotion-label-group">
+                            <span class="label-muted">Dominant Emotion</span>
+                            <h2 id="dominant-emotion-text" class="dominant-emotion-name">Neutral</h2>
+                            <p id="emotion-description" class="emotion-description">Your speech seems balanced, suggesting a calm or objective mental state.</p>
+                        </div>
+                    </div>
+
+                    <!-- Emotion Probabilities -->
+                    <div class="emotion-bars-container">
+                        <h4>Emotion Probability Breakdown</h4>
+                        
+                        <!-- Happy -->
+                        <div class="emotion-bar-row">
+                            <div class="bar-label-group">
+                                <span class="bar-name"><i class="fa-solid fa-face-laugh-beam"></i> Happy</span>
+                                <span id="val-happy" class="bar-percentage">0%</span>
+                            </div>
+                            <div class="progress-bar-bg">
+                                <div id="progress-happy" class="progress-bar-fill happy" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <!-- Angry -->
+                        <div class="emotion-bar-row">
+                            <div class="bar-label-group">
+                                <span class="bar-name"><i class="fa-solid fa-face-angry"></i> Angry</span>
+                                <span id="val-angry" class="bar-percentage">0%</span>
+                            </div>
+                            <div class="progress-bar-bg">
+                                <div id="progress-angry" class="progress-bar-fill angry" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <!-- Neutral -->
+                        <div class="emotion-bar-row">
+                            <div class="bar-label-group">
+                                <span class="bar-name"><i class="fa-solid fa-face-meh"></i> Neutral</span>
+                                <span id="val-neutral" class="bar-percentage">0%</span>
+                            </div>
+                            <div class="progress-bar-bg">
+                                <div id="progress-neutral" class="progress-bar-fill neutral" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <!-- Sad -->
+                        <div class="emotion-bar-row">
+                            <div class="bar-label-group">
+                                <span class="bar-name"><i class="fa-solid fa-face-sad-tear"></i> Sad</span>
+                                <span id="val-sad" class="bar-percentage">0%</span>
+                            </div>
+                            <div class="progress-bar-bg">
+                                <div id="progress-sad" class="progress-bar-fill sad" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Analysis Metadata -->
+                    <div class="metadata-grid">
+                        <div class="metadata-item">
+                            <span class="meta-label">Original Sampling Rate</span>
+                            <span id="meta-sr" class="meta-value">-</span>
+                        </div>
+                        <div class="metadata-item">
+                            <span class="meta-label">File Duration</span>
+                            <span id="meta-duration" class="meta-value">-</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- History / Past Analysis Logs -->
+        <section class="history-section card glass-card">
+            <div class="history-header">
+                <h3><i class="fa-solid fa-clock-rotate-left"></i> Analysis History</h3>
+                <button id="clear-history-btn" class="btn btn-outline btn-sm">
+                    <i class="fa-solid fa-trash-can"></i> Clear History
+                </button>
+            </div>
+            <div class="history-table-container">
+                <table id="history-table" class="history-table">
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>Source</th>
+                            <th>Duration</th>
+                            <th>Dominant Emotion</th>
+                            <th>Confidence</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-tbody">
+                        <tr class="empty-history-row">
+                            <td colspan="6">No previous analysis found. Analyze some audio to start your logs!</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="app-footer">
+            <p>Powered by **Hugging Face Wav2Vec2** & **Flask**. Developed using high-fidelity modern UI aesthetics.</p>
+        </footer>
+    </div>
+
+    <!-- Main JavaScript Logic -->
+    <script src="app.js"></script>
+</body>
+</html>
